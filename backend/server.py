@@ -13,6 +13,7 @@ from models.Transaction import Transaction, TransactionCreate, TransactionUpdate
 from models.Investment import Investment, InvestmentCreate, InvestmentUpdate, InvestmentCalculatorRequest
 from models.Goal import Goal, GoalCreate, GoalUpdate
 from models.AIModels import AIQuestionRequest, StrategySimulationRequest
+from models.UserProfile import UserProfile, UserProfileCreate, UserProfileUpdate
 
 # Import controllers
 from controllers.TransactionController import TransactionController
