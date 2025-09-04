@@ -75,14 +75,9 @@ Responda com um JSON array contendo 3 dicas no formato:
 Foque em oportunidades de melhoria específicas do perfil."""
 
         try:
-            response = await self.client.generate_text(
-                messages=[{"role": "user", "content": prompt}],
-                model="gpt-4o-mini",
-                max_tokens=600,
-                temperature=0.7
-            )
+            user_message = UserMessage(text=prompt)
+            resposta_texto = await self.client.send_message(user_message)
             
-            resposta_texto = response.get('choices', [{}])[0].get('message', {}).get('content', '[]')
             dicas = json.loads(resposta_texto)
             
             return dicas if isinstance(dicas, list) else []
