@@ -102,7 +102,7 @@
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
 
-user_problem_statement: "Teste completo do backend FinanceIA API que acabei de implementar. Sistema completo de planilha financeira inteligente com endpoints para dashboard, transações, investimentos, metas e IA."
+user_problem_statement: "Teste completo das novas APIs de perfil do usuário que acabei de implementar. Sistema completo de perfil de usuário na FinanceIA com endpoints para criar, buscar, atualizar, deletar perfil, resumo, recomendações de investimento e oportunidades de renda extra."
 
 backend:
   - task: "Health Check Endpoint"
@@ -239,6 +239,90 @@ backend:
       - working: true
         agent: "testing"
         comment: "✅ MongoDB integration working correctly. Database connection established successfully, data persistence verified across all collections (transactions, investments, goals). Database name 'finance_ia_db' configured properly."
+
+  - task: "User Profile Creation"
+    implemented: true
+    working: true
+    file: "/app/backend/controllers/UserProfileController.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "✅ POST /api/perfil working correctly. Successfully created complete user profile with all fields: personal data (nome, idade, profissao, renda_atual), investor profile (tipo_investidor, nivel_conhecimento), financial situation (gastos_fixos_mensais, reserva_emergencia, dividas), dreams/goals (sonhos, valor_sonho_principal, prazo_sonho_principal), and skills/income opportunities (habilidades, experiencias_renda_extra, tempo_disponivel, areas_interesse). Returns proper UserProfile object with generated ID."
+
+  - task: "User Profile Retrieval"
+    implemented: true
+    working: true
+    file: "/app/backend/controllers/UserProfileController.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "✅ GET /api/perfil working correctly. Successfully retrieves user profile with all data intact. Returns complete profile information including personal data, investor type, financial situation, and skills. Proper error handling for non-existent profiles."
+
+  - task: "User Profile Summary"
+    implemented: true
+    working: true
+    file: "/app/backend/controllers/UserProfileController.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "✅ GET /api/perfil/resumo working correctly. Returns comprehensive profile summary with 100% completion percentage, financial calculations (saldo_mensal=4300, necessidade_emergencia=25200), emergency fund adequacy check, main dream, and top 3 interest areas. Proper business logic for completion percentage calculation."
+
+  - task: "Investment Recommendations"
+    implemented: true
+    working: true
+    file: "/app/backend/controllers/UserProfileController.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "✅ GET /api/perfil/recomendacoes working correctly. Returns personalized investment recommendations based on user profile. For 'moderado' investor with 'intermediario' knowledge: recommends emergency fund completion (priority), 60/40 allocation, FIIs for passive income, solid company stocks. Calculates monthly investment capacity (R$ 4,300). Proper risk-based recommendation logic."
+
+  - task: "Income Opportunities"
+    implemented: true
+    working: true
+    file: "/app/backend/controllers/UserProfileController.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "✅ GET /api/perfil/oportunidades working correctly. Returns personalized income opportunities based on user skills and interests. For skills (programacao, design, idiomas) and interests (tecnologia, financas, educacao): suggests relevant opportunities like freelancer developer, design courses, financial consulting, mentoring. Considers available time ('medio') for appropriate suggestions."
+
+  - task: "User Profile Update"
+    implemented: true
+    working: true
+    file: "/app/backend/controllers/UserProfileController.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "✅ PUT /api/perfil working correctly. Successfully updates profile fields (renda_atual from 8500 to 9000, reserva_emergencia from 15000 to 20000, added new dreams and interests). Proper partial update logic - only updates provided fields, maintains existing data, updates timestamp. Returns updated profile object."
+
+  - task: "User Profile Deletion"
+    implemented: true
+    working: true
+    file: "/app/backend/controllers/UserProfileController.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "✅ DELETE /api/perfil working correctly. Successfully deletes user profile from database. Returns proper success message. Handles non-existent profile cases appropriately."
 
 frontend:
   # Frontend testing not performed as per testing agent limitations
