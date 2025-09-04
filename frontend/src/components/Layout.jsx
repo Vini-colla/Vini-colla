@@ -7,7 +7,7 @@ import {
   TrendingUp, 
   Target, 
   Lightbulb, 
-  Strategy,
+  Zap,
   Menu,
   X
 } from 'lucide-react';
