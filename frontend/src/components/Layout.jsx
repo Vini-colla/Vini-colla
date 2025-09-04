@@ -22,7 +22,7 @@ const Layout = ({ children }) => {
     { path: '/planilha', label: 'Planilha', icon: FileSpreadsheet },
     { path: '/investimentos', label: 'Investimentos', icon: TrendingUp },
     { path: '/metas', label: 'Metas', icon: Target },
-    { path: '/estrategias', label: 'Estratégias', icon: Strategy },
+    { path: '/estrategias', label: 'Estratégias', icon: Zap },
     { path: '/dicas', label: 'Dicas IA', icon: Lightbulb }
   ];
 
