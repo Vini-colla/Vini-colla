@@ -41,15 +41,10 @@ Foque em:
 Responda APENAS com o JSON válido."""
 
         try:
-            response = await self.client.generate_text(
-                messages=[{"role": "user", "content": prompt}],
-                model="gpt-4o-mini",
-                max_tokens=500,
-                temperature=0.7
-            )
+            user_message = UserMessage(text=prompt)
+            resposta_texto = await self.client.send_message(user_message)
             
             # Parse da resposta JSON
-            resposta_texto = response.get('choices', [{}])[0].get('message', {}).get('content', '{}')
             resposta_json = json.loads(resposta_texto)
             
             return resposta_json
