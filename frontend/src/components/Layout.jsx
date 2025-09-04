@@ -8,6 +8,7 @@ import {
   Target, 
   Lightbulb, 
   Zap,
+  PlusCircle,
   Menu,
   X
 } from 'lucide-react';
@@ -23,6 +24,7 @@ const Layout = ({ children }) => {
     { path: '/investimentos', label: 'Investimentos', icon: TrendingUp },
     { path: '/metas', label: 'Metas', icon: Target },
     { path: '/estrategias', label: 'Estratégias', icon: Zap },
+    { path: '/renda-extra', label: 'Renda Extra', icon: PlusCircle },
     { path: '/dicas', label: 'Dicas IA', icon: Lightbulb }
   ];
 

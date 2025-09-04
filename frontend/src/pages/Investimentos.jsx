@@ -9,12 +9,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Label } from '../components/ui/label';
 import { Progress } from '../components/ui/progress';
 import { useToast } from '../hooks/use-toast';
-import { Plus, TrendingUp, Calculator, DollarSign, PieChart, BarChart3, Loader2, AlertCircle } from 'lucide-react';
+import { Plus, TrendingUp, Calculator, DollarSign, PieChart, BarChart3, Loader2, AlertCircle, Edit, Trash2, Save, X } from 'lucide-react';
 
 const Investimentos = () => {
   const [investimentos, setInvestimentos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [editingData, setEditingData] = useState({});
   const [novoInvestimento, setNovoInvestimento] = useState({
     tipo: '',
     nome: '',
@@ -90,6 +92,73 @@ const Investimentos = () => {
       });
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleEdit = (investment) => {
+    setEditingId(investment.id);
+    setEditingData({
+      tipo: investment.tipo,
+      nome: investment.nome,
+      valor: investment.valor.toString(),
+      rentabilidade: investment.rentabilidade.toString(),
+      categoria: investment.categoria
+    });
+  };
+
+  const handleSaveEdit = async (id) => {
+    const valor = parseFloat(editingData.valor);
+    const rentabilidade = parseFloat(editingData.rentabilidade);
+    
+    if (isNaN(valor) || valor <= 0 || isNaN(rentabilidade)) {
+      toast({ title: "Erro", description: "Insira valores válidos", variant: "destructive" });
+      return;
+    }
+
+    try {
+      await investmentsAPI.update(id, {
+        tipo: editingData.tipo,
+        nome: editingData.nome,
+        valor,
+        rentabilidade,
+        categoria: editingData.categoria
+      });
+      
+      await loadInvestments();
+      setEditingId(null);
+      setEditingData({});
+      toast({ title: "Sucesso", description: "Investimento atualizado com sucesso!" });
+    } catch (error) {
+      console.error('Erro ao atualizar investimento:', error);
+      toast({
+        title: "Erro",
+        description: "Não foi possível atualizar o investimento",
+        variant: "destructive"
+      });
+    }
+  };
+
+  const handleCancelEdit = () => {
+    setEditingId(null);
+    setEditingData({});
+  };
+
+  const handleDelete = async (id) => {
+    if (!window.confirm('Tem certeza que deseja excluir este investimento?')) {
+      return;
+    }
+
+    try {
+      await investmentsAPI.delete(id);
+      await loadInvestments();
+      toast({ title: "Sucesso", description: "Investimento removido com sucesso!" });
+    } catch (error) {
+      console.error('Erro ao deletar investimento:', error);
+      toast({
+        title: "Erro",
+        description: "Não foi possível remover o investimento",
+        variant: "destructive"
+      });
     }
   };
 
@@ -409,22 +478,106 @@ const Investimentos = () => {
           ) : (
             <div className="space-y-3">
               {investimentos.map((inv) => (
-                <div key={inv.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-xl hover:bg-gray-100 transition-colors">
-                  <div>
-                    <div className="flex items-center gap-3">
-                      <Badge variant="outline" className="text-xs">
-                        {inv.tipo}
-                      </Badge>
-                      <span className="font-semibold text-gray-900">{inv.nome}</span>
+                <div key={inv.id} className="p-4 bg-gray-50 rounded-xl hover:bg-gray-100 transition-colors">
+                  {editingId === inv.id ? (
+                    // Edit mode
+                    <div className="space-y-3">
+                      <div className="grid grid-cols-2 gap-3">
+                        <Input
+                          placeholder="Tipo"
+                          value={editingData.tipo}
+                          onChange={(e) => setEditingData({...editingData, tipo: e.target.value})}
+                        />
+                        <Select value={editingData.categoria} onValueChange={(value) => setEditingData({...editingData, categoria: value})}>
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="Renda Fixa">Renda Fixa</SelectItem>
+                            <SelectItem value="Renda Variável">Renda Variável</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <Input
+                        placeholder="Nome"
+                        value={editingData.nome}
+                        onChange={(e) => setEditingData({...editingData, nome: e.target.value})}
+                      />
+                      <div className="grid grid-cols-2 gap-3">
+                        <Input
+                          type="number"
+                          step="0.01"
+                          placeholder="Valor (R$)"
+                          value={editingData.valor}
+                          onChange={(e) => setEditingData({...editingData, valor: e.target.value})}
+                        />
+                        <Input
+                          type="number"
+                          step="0.01"
+                          placeholder="Rentabilidade (%)"
+                          value={editingData.rentabilidade}
+                          onChange={(e) => setEditingData({...editingData, rentabilidade: e.target.value})}
+                        />
+                      </div>
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          onClick={() => handleSaveEdit(inv.id)}
+                          className="bg-emerald-500 hover:bg-emerald-600"
+                        >
+                          <Save className="h-4 w-4 mr-1" />
+                          Salvar
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={handleCancelEdit}
+                        >
+                          <X className="h-4 w-4 mr-1" />
+                          Cancelar
+                        </Button>
+                      </div>
                     </div>
-                    <p className="text-sm text-gray-600 mt-1">{inv.categoria}</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-bold text-gray-900">R$ {inv.valor.toLocaleString('pt-BR')}</p>
-                    <p className={`text-sm font-medium ${inv.rentabilidade > 0 ? 'text-emerald-600' : 'text-red-500'}`}>
-                      {inv.rentabilidade > 0 ? '+' : ''}{inv.rentabilidade.toFixed(2)}%
-                    </p>
-                  </div>
+                  ) : (
+                    // View mode
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="flex items-center gap-3">
+                          <Badge variant="outline" className="text-xs">
+                            {inv.tipo}
+                          </Badge>
+                          <span className="font-semibold text-gray-900">{inv.nome}</span>
+                        </div>
+                        <p className="text-sm text-gray-600 mt-1">{inv.categoria}</p>
+                      </div>
+                      <div className="flex items-center gap-4">
+                        <div className="text-right">
+                          <p className="font-bold text-gray-900">R$ {inv.valor.toLocaleString('pt-BR')}</p>
+                          <p className={`text-sm font-medium ${inv.rentabilidade > 0 ? 'text-emerald-600' : 'text-red-500'}`}>
+                            {inv.rentabilidade > 0 ? '+' : ''}{inv.rentabilidade.toFixed(2)}%
+                          </p>
+                        </div>
+                        <div className="flex gap-2">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 w-8 p-0 hover:bg-blue-100"
+                            onClick={() => handleEdit(inv)}
+                          >
+                            <Edit className="h-4 w-4 text-blue-600" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 w-8 p-0 hover:bg-red-100"
+                            onClick={() => handleDelete(inv.id)}
+                          >
+                            <Trash2 className="h-4 w-4 text-red-600" />
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

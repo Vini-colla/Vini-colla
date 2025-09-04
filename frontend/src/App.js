@@ -7,6 +7,7 @@ import Planilha from "./pages/Planilha";
 import Investimentos from "./pages/Investimentos";
 import Metas from "./pages/Metas";
 import Estrategias from "./pages/Estrategias";
+import RendaExtra from "./pages/RendaExtra";
 import Dicas from "./pages/Dicas";
 
 function App() {
@@ -20,6 +21,7 @@ function App() {
             <Route path="/investimentos" element={<Investimentos />} />
             <Route path="/metas" element={<Metas />} />
             <Route path="/estrategias" element={<Estrategias />} />
+            <Route path="/renda-extra" element={<RendaExtra />} />
             <Route path="/dicas" element={<Dicas />} />
           </Routes>
         </Layout>
