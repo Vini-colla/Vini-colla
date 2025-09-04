@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { mockData } from '../mock';
+import React, { useState, useEffect } from 'react';
+import { goalsAPI } from '../services/api';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -8,55 +8,96 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Label } from '../components/ui/label';
 import { Progress } from '../components/ui/progress';
 import { useToast } from '../hooks/use-toast';
-import { Plus, Target, Calendar, DollarSign, TrendingUp, CheckCircle } from 'lucide-react';
+import { Plus, Target, Calendar, DollarSign, TrendingUp, CheckCircle, Loader2, AlertCircle } from 'lucide-react';
 
 const Metas = () => {
-  const [metas, setMetas] = useState(mockData.metas);
+  const [metas, setMetas] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [novaMeta, setNovaMeta] = useState({
     nome: '',
-    valorMeta: '',
-    valorAtual: '',
+    valor_meta: '',
+    valor_atual: '',
     prazo: ''
   });
   const [dialogOpen, setDialogOpen] = useState(false);
   const { toast } = useToast();
 
-  const handleSubmit = (e) => {
+  useEffect(() => {
+    loadGoals();
+  }, []);
+
+  const loadGoals = async () => {
+    try {
+      setLoading(true);
+      const response = await goalsAPI.getAll();
+      setMetas(response.data);
+    } catch (error) {
+      console.error('Erro ao carregar metas:', error);
+      toast({
+        title: "Erro",
+        description: "Não foi possível carregar as metas",
+        variant: "destructive"
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    const valorMeta = parseFloat(novaMeta.valorMeta);
-    const valorAtual = parseFloat(novaMeta.valorAtual) || 0;
+    const valorMeta = parseFloat(novaMeta.valor_meta);
+    const valorAtual = parseFloat(novaMeta.valor_atual) || 0;
     
     if (isNaN(valorMeta) || valorMeta <= 0) {
       toast({ title: "Erro", description: "Insira um valor de meta válido", variant: "destructive" });
       return;
     }
 
-    const meta = {
-      id: Date.now(),
-      ...novaMeta,
-      valorMeta,
-      valorAtual,
-      status: 'em_andamento'
-    };
+    try {
+      setSubmitting(true);
+      
+      const goalData = {
+        nome: novaMeta.nome,
+        valor_meta: valorMeta,
+        valor_atual: valorAtual,
+        prazo: new Date(novaMeta.prazo).toISOString()
+      };
 
-    setMetas([...metas, meta]);
-    setNovaMeta({ nome: '', valorMeta: '', valorAtual: '', prazo: '' });
-    setDialogOpen(false);
-    toast({ title: "Sucesso", description: "Meta adicionada com sucesso!" });
+      await goalsAPI.create(goalData);
+      await loadGoals();
+
+      setNovaMeta({ nome: '', valor_meta: '', valor_atual: '', prazo: '' });
+      setDialogOpen(false);
+      toast({ title: "Sucesso", description: "Meta adicionada com sucesso!" });
+    } catch (error) {
+      console.error('Erro ao criar meta:', error);
+      toast({
+        title: "Erro",
+        description: "Não foi possível adicionar a meta",
+        variant: "destructive"
+      });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const atualizarValorAtual = (id, novoValor) => {
+  const atualizarValorAtual = async (id, novoValor) => {
     const valor = parseFloat(novoValor);
     if (isNaN(valor) || valor < 0) return;
 
-    setMetas(metas.map(meta => {
-      if (meta.id === id) {
-        const status = valor >= meta.valorMeta ? 'concluida' : 'em_andamento';
-        return { ...meta, valorAtual: valor, status };
-      }
-      return meta;
-    }));
-    toast({ title: "Sucesso", description: "Valor atualizado com sucesso!" });
+    try {
+      await goalsAPI.update(id, { valor_atual: valor });
+      await loadGoals();
+      toast({ title: "Sucesso", description: "Valor atualizado com sucesso!" });
+    } catch (error) {
+      console.error('Erro ao atualizar meta:', error);
+      toast({
+        title: "Erro",
+        description: "Não foi possível atualizar a meta",
+        variant: "destructive"
+      });
+    }
   };
 
   const calcularTempoRestante = (prazo) => {
@@ -77,14 +118,16 @@ const Metas = () => {
     const hoje = new Date();
     const dataPrazo = new Date(meta.prazo);
     const mesesRestantes = Math.max(1, Math.ceil((dataPrazo - hoje) / (1000 * 60 * 60 * 24 * 30)));
-    const valorRestante = meta.valorMeta - meta.valorAtual;
+    const valorRestante = meta.valor_meta - meta.valor_atual;
     return Math.max(0, valorRestante / mesesRestantes);
   };
 
+  // Calculate summary
   const metasConcluidas = metas.filter(m => m.status === 'concluida').length;
   const metasAndamento = metas.filter(m => m.status === 'em_andamento').length;
-  const valorTotalMetas = metas.reduce((acc, m) => acc + m.valorMeta, 0);
-  const valorAtualTotal = metas.reduce((acc, m) => acc + m.valorAtual, 0);
+  const valorTotalMetas = metas.reduce((acc, m) => acc + m.valor_meta, 0);
+  const valorAtualTotal = metas.reduce((acc, m) => acc + m.valor_atual, 0);
+  const progressoGeral = valorTotalMetas > 0 ? (valorAtualTotal / valorTotalMetas) * 100 : 0;
 
   const StatCard = ({ title, value, icon: Icon, color, subtitle }) => (
     <Card className="p-6 bg-white/70 backdrop-blur-sm border-0 shadow-lg hover:shadow-xl transition-all duration-300">
@@ -100,6 +143,17 @@ const Metas = () => {
       </div>
     </Card>
   );
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="flex items-center gap-3">
+          <Loader2 className="h-8 w-8 animate-spin text-emerald-600" />
+          <span className="text-lg text-gray-600">Carregando metas...</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8">
@@ -142,8 +196,8 @@ const Metas = () => {
                     id="valorMeta"
                     type="number"
                     step="0.01"
-                    value={novaMeta.valorMeta}
-                    onChange={(e) => setNovaMeta({...novaMeta, valorMeta: e.target.value})}
+                    value={novaMeta.valor_meta}
+                    onChange={(e) => setNovaMeta({...novaMeta, valor_meta: e.target.value})}
                     required
                   />
                 </div>
@@ -154,8 +208,8 @@ const Metas = () => {
                     type="number"
                     step="0.01"
                     placeholder="0"
-                    value={novaMeta.valorAtual}
-                    onChange={(e) => setNovaMeta({...novaMeta, valorAtual: e.target.value})}
+                    value={novaMeta.valor_atual}
+                    onChange={(e) => setNovaMeta({...novaMeta, valor_atual: e.target.value})}
                   />
                 </div>
               </div>
@@ -171,8 +225,19 @@ const Metas = () => {
                 />
               </div>
               
-              <Button type="submit" className="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600">
-                Adicionar Meta
+              <Button 
+                type="submit" 
+                className="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600"
+                disabled={submitting}
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Adicionando...
+                  </>
+                ) : (
+                  'Adicionar Meta'
+                )}
               </Button>
             </form>
           </DialogContent>
@@ -201,7 +266,7 @@ const Metas = () => {
         />
         <StatCard
           title="Progresso Geral"
-          value={`${((valorAtualTotal/valorTotalMetas)*100).toFixed(1)}%`}
+          value={`${progressoGeral.toFixed(1)}%`}
           icon={DollarSign}
           color="from-purple-500 to-purple-600"
           subtitle={`R$ ${valorAtualTotal.toLocaleString('pt-BR')} de R$ ${valorTotalMetas.toLocaleString('pt-BR')}`}
@@ -209,92 +274,109 @@ const Metas = () => {
       </div>
 
       {/* Goals List */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {metas.map((meta) => {
-          const progresso = (meta.valorAtual / meta.valorMeta) * 100;
-          const valorMensal = calcularValorMensal(meta);
-          const tempoRestante = calcularTempoRestante(meta.prazo);
-          
-          return (
-            <Card key={meta.id} className="p-6 bg-white/70 backdrop-blur-sm border-0 shadow-xl hover:shadow-2xl transition-all duration-300">
-              <div className="space-y-4">
-                {/* Header */}
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-xl font-bold text-gray-900">{meta.nome}</h3>
-                    <p className="text-sm text-gray-600 flex items-center gap-1 mt-1">
-                      <Calendar className="h-4 w-4" />
-                      {tempoRestante}
-                    </p>
-                  </div>
-                  <Badge 
-                    variant="outline" 
-                    className={
-                      meta.status === 'concluida' 
-                        ? 'border-green-300 text-green-700 bg-green-50' 
-                        : 'border-blue-300 text-blue-700 bg-blue-50'
-                    }
-                  >
-                    {meta.status === 'concluida' ? 'Concluída' : 'Em andamento'}
-                  </Badge>
-                </div>
-
-                {/* Progress */}
-                <div className="space-y-2">
-                  <div className="flex justify-between text-sm">
-                    <span className="text-gray-600">Progresso</span>
-                    <span className="font-bold text-emerald-600">{progresso.toFixed(1)}%</span>
-                  </div>
-                  <Progress value={progresso} className="h-3" />
-                  <div className="flex justify-between text-sm text-gray-600">
-                    <span>R$ {meta.valorAtual.toLocaleString('pt-BR')}</span>
-                    <span>R$ {meta.valorMeta.toLocaleString('pt-BR')}</span>
-                  </div>
-                </div>
-
-                {/* Update Value */}
-                {meta.status !== 'concluida' && (
-                  <div className="flex gap-2 pt-2 border-t border-gray-100">
-                    <Input
-                      type="number"
-                      step="0.01"
-                      placeholder="Atualizar valor"
-                      className="flex-1"
-                      onKeyPress={(e) => {
-                        if (e.key === 'Enter') {
-                          atualizarValorAtual(meta.id, e.target.value);
-                          e.target.value = '';
-                        }
-                      }}
-                    />
-                    <Button 
-                      size="sm" 
-                      variant="outline"
-                      onClick={(e) => {
-                        const input = e.target.parentElement.querySelector('input');
-                        atualizarValorAtual(meta.id, input.value);
-                        input.value = '';
-                      }}
+      {metas.length === 0 ? (
+        <Card className="p-12 bg-white/70 backdrop-blur-sm border-0 shadow-xl">
+          <div className="text-center">
+            <AlertCircle className="h-16 w-16 text-gray-400 mx-auto mb-4" />
+            <h3 className="text-xl font-semibold text-gray-600 mb-2">Nenhuma meta financeira encontrada</h3>
+            <p className="text-gray-500 mb-6">Comece definindo suas primeiras metas financeiras para acompanhar seu progresso!</p>
+            <Button 
+              onClick={() => setDialogOpen(true)}
+              className="bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600"
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Criar Primeira Meta
+            </Button>
+          </div>
+        </Card>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {metas.map((meta) => {
+            const progresso = (meta.valor_atual / meta.valor_meta) * 100;
+            const valorMensal = calcularValorMensal(meta);
+            const tempoRestante = calcularTempoRestante(meta.prazo);
+            
+            return (
+              <Card key={meta.id} className="p-6 bg-white/70 backdrop-blur-sm border-0 shadow-xl hover:shadow-2xl transition-all duration-300">
+                <div className="space-y-4">
+                  {/* Header */}
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="text-xl font-bold text-gray-900">{meta.nome}</h3>
+                      <p className="text-sm text-gray-600 flex items-center gap-1 mt-1">
+                        <Calendar className="h-4 w-4" />
+                        {tempoRestante}
+                      </p>
+                    </div>
+                    <Badge 
+                      variant="outline" 
+                      className={
+                        meta.status === 'concluida' 
+                          ? 'border-green-300 text-green-700 bg-green-50' 
+                          : 'border-blue-300 text-blue-700 bg-blue-50'
+                      }
                     >
-                      Atualizar
-                    </Button>
+                      {meta.status === 'concluida' ? 'Concluída' : 'Em andamento'}
+                    </Badge>
                   </div>
-                )}
 
-                {/* Monthly Suggestion */}
-                {meta.status !== 'concluida' && valorMensal > 0 && (
-                  <div className="bg-emerald-50 p-3 rounded-xl border-l-4 border-emerald-400">
-                    <h4 className="font-medium text-emerald-800 text-sm">Sugestão:</h4>
-                    <p className="text-xs text-emerald-700 mt-1">
-                      Invista <strong>R$ {valorMensal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</strong> por mês para atingir sua meta no prazo
-                    </p>
+                  {/* Progress */}
+                  <div className="space-y-2">
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-600">Progresso</span>
+                      <span className="font-bold text-emerald-600">{progresso.toFixed(1)}%</span>
+                    </div>
+                    <Progress value={progresso} className="h-3" />
+                    <div className="flex justify-between text-sm text-gray-600">
+                      <span>R$ {meta.valor_atual.toLocaleString('pt-BR')}</span>
+                      <span>R$ {meta.valor_meta.toLocaleString('pt-BR')}</span>
+                    </div>
                   </div>
-                )}
-              </div>
-            </Card>
-          );
-        })}
-      </div>
+
+                  {/* Update Value */}
+                  {meta.status !== 'concluida' && (
+                    <div className="flex gap-2 pt-2 border-t border-gray-100">
+                      <Input
+                        type="number"
+                        step="0.01"
+                        placeholder="Atualizar valor"
+                        className="flex-1"
+                        onKeyPress={(e) => {
+                          if (e.key === 'Enter') {
+                            atualizarValorAtual(meta.id, e.target.value);
+                            e.target.value = '';
+                          }
+                        }}
+                      />
+                      <Button 
+                        size="sm" 
+                        variant="outline"
+                        onClick={(e) => {
+                          const input = e.target.parentElement.querySelector('input');
+                          atualizarValorAtual(meta.id, input.value);
+                          input.value = '';
+                        }}
+                      >
+                        Atualizar
+                      </Button>
+                    </div>
+                  )}
+
+                  {/* Monthly Suggestion */}
+                  {meta.status !== 'concluida' && valorMensal > 0 && (
+                    <div className="bg-emerald-50 p-3 rounded-xl border-l-4 border-emerald-400">
+                      <h4 className="font-medium text-emerald-800 text-sm">Sugestão:</h4>
+                      <p className="text-xs text-emerald-700 mt-1">
+                        Invista <strong>R$ {valorMensal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</strong> por mês para atingir sua meta no prazo
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };

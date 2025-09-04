@@ -1,41 +1,80 @@
 import React, { useState } from 'react';
-import { mockData } from '../mock';
+import { aiAPI } from '../services/api';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Slider } from '../components/ui/slider';
-import { TrendingUp, DollarSign, AlertTriangle, Target, Calculator, Lightbulb } from 'lucide-react';
+import { useToast } from '../hooks/use-toast';
+import { TrendingUp, DollarSign, AlertTriangle, Target, Calculator, Lightbulb, Loader2 } from 'lucide-react';
 
 const Estrategias = () => {
-  const [estrategias] = useState(mockData.estrategias);
   const [simulacao, setSimulacao] = useState({
-    valorInvestir: 10000,
-    estrategiaSelecionada: null,
-    tempoSimulacao: 5
+    valor_investir: 10000,
+    tempo_anos: 5,
+    tipo_estrategia: 'dividendos'
   });
   const [resultadoSimulacao, setResultadoSimulacao] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const { toast } = useToast();
 
-  const simularEstrategia = (estrategia) => {
-    const { valorInvestir, tempoSimulacao } = simulacao;
-    const rentabilidadeAnual = estrategia.rentabilidadeEsperada / 100;
-    
-    // Simulação simples de crescimento composto
-    const valorFinal = valorInvestir * Math.pow(1 + rentabilidadeAnual, tempoSimulacao);
-    const lucro = valorFinal - valorInvestir;
-    const rendaMensalEstimada = (valorFinal * (rentabilidadeAnual / 12));
-    
-    setResultadoSimulacao({
-      estrategia: estrategia.nome,
-      valorInicial: valorInvestir,
-      valorFinal,
-      lucro,
-      rendaMensalEstimada,
-      tempo: tempoSimulacao,
-      risco: estrategia.risco
-    });
+  const estrategias = {
+    dividendos: {
+      nome: "Dividendos de Ações",
+      descricao: "Investir em empresas pagadoras de dividendos",
+      rentabilidadeEsperada: 6.5,
+      risco: "médio",
+      valorMinimo: 1000,
+      categoria: "investimentos"
+    },
+    fiis: {
+      nome: "Fundos Imobiliários",
+      descricao: "Receber aluguéis através de FIIs",
+      rentabilidadeEsperada: 8.2,
+      risco: "médio",
+      valorMinimo: 100,
+      categoria: "investimentos"
+    },
+    curso_online: {
+      nome: "Curso Online",
+      descricao: "Criar e vender cursos digitais",
+      rentabilidadeEsperada: 15.0,
+      risco: "alto",
+      valorMinimo: 5000,
+      categoria: "negocio_digital"
+    },
+    blog: {
+      nome: "Blog Monetizado",
+      descricao: "Blog com publicidade e afiliados",
+      rentabilidadeEsperada: 12.0,
+      risco: "alto",
+      valorMinimo: 2000,
+      categoria: "negocio_digital"
+    }
+  };
+
+  const simularEstrategia = async (estrategia) => {
+    try {
+      setLoading(true);
+      
+      const response = await aiAPI.simulateStrategy({
+        valor_investir: simulacao.valor_investir,
+        tempo_anos: simulacao.tempo_anos,
+        tipo_estrategia: estrategia
+      });
+      
+      setResultadoSimulacao(response.data);
+    } catch (error) {
+      console.error('Erro ao simular estratégia:', error);
+      toast({
+        title: "Erro",
+        description: "Não foi possível simular a estratégia",
+        variant: "destructive"
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   const getRiscoColor = (risco) => {
@@ -55,7 +94,7 @@ const Estrategias = () => {
     }
   };
 
-  const estrategiasFiltradas = estrategias.filter(e => e.valorMinimo <= simulacao.valorInvestir);
+  const estrategiasFiltradas = Object.entries(estrategias).filter(([key, e]) => e.valorMinimo <= simulacao.valor_investir);
 
   return (
     <div className="space-y-8">
@@ -83,13 +122,13 @@ const Estrategias = () => {
                 <Input
                   id="valor"
                   type="number"
-                  value={simulacao.valorInvestir}
-                  onChange={(e) => setSimulacao({...simulacao, valorInvestir: parseFloat(e.target.value) || 0})}
+                  value={simulacao.valor_investir}
+                  onChange={(e) => setSimulacao({...simulacao, valor_investir: parseFloat(e.target.value) || 0})}
                   className="mb-2"
                 />
                 <Slider
-                  value={[simulacao.valorInvestir]}
-                  onValueChange={(value) => setSimulacao({...simulacao, valorInvestir: value[0]})}
+                  value={[simulacao.valor_investir]}
+                  onValueChange={(value) => setSimulacao({...simulacao, valor_investir: value[0]})}
                   max={100000}
                   min={1000}
                   step={1000}
@@ -106,8 +145,8 @@ const Estrategias = () => {
               <Label htmlFor="tempo">Tempo de Investimento (anos)</Label>
               <div className="mt-2">
                 <Slider
-                  value={[simulacao.tempoSimulacao]}
-                  onValueChange={(value) => setSimulacao({...simulacao, tempoSimulacao: value[0]})}
+                  value={[simulacao.tempo_anos]}
+                  onValueChange={(value) => setSimulacao({...simulacao, tempo_anos: value[0]})}
                   max={20}
                   min={1}
                   step={1}
@@ -115,7 +154,7 @@ const Estrategias = () => {
                 />
                 <div className="flex justify-between text-xs text-gray-500 mt-1">
                   <span>1 ano</span>
-                  <span>{simulacao.tempoSimulacao} anos</span>
+                  <span>{simulacao.tempo_anos} anos</span>
                   <span>20 anos</span>
                 </div>
               </div>
@@ -126,13 +165,13 @@ const Estrategias = () => {
           <div>
             <h4 className="font-semibold text-gray-900 mb-3">Estratégias Disponíveis</h4>
             <div className="space-y-2 max-h-64 overflow-y-auto">
-              {estrategiasFiltradas.map((estrategia) => {
+              {estrategiasFiltradas.map(([key, estrategia]) => {
                 const Icon = getCategoriaIcon(estrategia.categoria);
                 return (
                   <div 
-                    key={estrategia.id} 
+                    key={key} 
                     className="p-3 bg-gray-50 rounded-xl hover:bg-gray-100 transition-colors cursor-pointer"
-                    onClick={() => simularEstrategia(estrategia)}
+                    onClick={() => simularEstrategia(key)}
                   >
                     <div className="flex items-center justify-between mb-2">
                       <div className="flex items-center gap-2">
@@ -156,7 +195,12 @@ const Estrategias = () => {
 
           {/* Results */}
           <div>
-            {resultadoSimulacao ? (
+            {loading ? (
+              <div className="bg-gray-50 p-4 rounded-xl text-center">
+                <Loader2 className="h-8 w-8 text-emerald-600 mx-auto mb-2 animate-spin" />
+                <p className="text-sm text-gray-600">Simulando estratégia...</p>
+              </div>
+            ) : resultadoSimulacao ? (
               <div className="bg-gradient-to-br from-emerald-50 to-teal-50 p-4 rounded-xl">
                 <h4 className="font-semibold text-emerald-800 mb-3">Resultado da Simulação</h4>
                 <div className="space-y-2 text-sm">
@@ -166,19 +210,19 @@ const Estrategias = () => {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-600">Valor Inicial:</span>
-                    <span className="font-medium">R$ {resultadoSimulacao.valorInicial.toLocaleString('pt-BR')}</span>
+                    <span className="font-medium">R$ {resultadoSimulacao.valor_inicial?.toLocaleString('pt-BR')}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-600">Valor Final:</span>
-                    <span className="font-bold text-emerald-600">R$ {resultadoSimulacao.valorFinal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
+                    <span className="font-bold text-emerald-600">R$ {resultadoSimulacao.valor_final?.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-600">Lucro Total:</span>
-                    <span className="font-bold text-emerald-600">R$ {resultadoSimulacao.lucro.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
+                    <span className="font-bold text-emerald-600">R$ {resultadoSimulacao.lucro?.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-600">Renda Mensal:</span>
-                    <span className="font-bold text-emerald-600">R$ {resultadoSimulacao.rendaMensalEstimada.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
+                    <span className="font-bold text-emerald-600">R$ {resultadoSimulacao.renda_mensal_estimada?.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
                   </div>
                   <div className="pt-2 border-t border-emerald-200">
                     <div className="flex items-center gap-2">
@@ -200,12 +244,12 @@ const Estrategias = () => {
 
       {/* Strategy Cards */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {estrategias.map((estrategia) => {
+        {Object.entries(estrategias).map(([key, estrategia]) => {
           const Icon = getCategoriaIcon(estrategia.categoria);
-          const podeInvestir = estrategia.valorMinimo <= simulacao.valorInvestir;
+          const podeInvestir = estrategia.valorMinimo <= simulacao.valor_investir;
           
           return (
-            <Card key={estrategia.id} className={`p-6 bg-white/70 backdrop-blur-sm border-0 shadow-xl hover:shadow-2xl transition-all duration-300 ${!podeInvestir ? 'opacity-60' : ''}`}>
+            <Card key={key} className={`p-6 bg-white/70 backdrop-blur-sm border-0 shadow-xl hover:shadow-2xl transition-all duration-300 ${!podeInvestir ? 'opacity-60' : ''}`}>
               <div className="space-y-4">
                 {/* Header */}
                 <div className="flex items-center justify-between">
@@ -244,10 +288,19 @@ const Estrategias = () => {
                 <div className="pt-4 border-t border-gray-100">
                   <Button 
                     className="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 disabled:opacity-50"
-                    onClick={() => simularEstrategia(estrategia)}
-                    disabled={!podeInvestir}
+                    onClick={() => simularEstrategia(key)}
+                    disabled={!podeInvestir || loading}
                   >
-                    {podeInvestir ? 'Simular Estratégia' : 'Valor Insuficiente'}
+                    {loading ? (
+                      <>
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        Simulando...
+                      </>
+                    ) : podeInvestir ? (
+                      'Simular Estratégia'
+                    ) : (
+                      'Valor Insuficiente'
+                    )}
                   </Button>
                 </div>
               </div>

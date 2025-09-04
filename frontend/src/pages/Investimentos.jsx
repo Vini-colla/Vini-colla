@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { mockData } from '../mock';
+import React, { useState, useEffect } from 'react';
+import { investmentsAPI } from '../services/api';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -9,10 +9,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Label } from '../components/ui/label';
 import { Progress } from '../components/ui/progress';
 import { useToast } from '../hooks/use-toast';
-import { Plus, TrendingUp, Calculator, DollarSign, PieChart, BarChart3 } from 'lucide-react';
+import { Plus, TrendingUp, Calculator, DollarSign, PieChart, BarChart3, Loader2, AlertCircle } from 'lucide-react';
 
 const Investimentos = () => {
-  const [investimentos, setInvestimentos] = useState(mockData.investimentos);
+  const [investimentos, setInvestimentos] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [novoInvestimento, setNovoInvestimento] = useState({
     tipo: '',
     nome: '',
@@ -21,22 +23,38 @@ const Investimentos = () => {
     categoria: ''
   });
   const [calculadora, setCalculadora] = useState({
-    valorInicial: '',
-    aportesMensais: '',
-    rentabilidadeAnual: '',
-    tempo: ''
+    valor_inicial: '',
+    aportes_mensais: '',
+    rentabilidade_anual: '',
+    tempo_anos: ''
   });
   const [resultadoCalculo, setResultadoCalculo] = useState(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [calcDialogOpen, setCalcDialogOpen] = useState(false);
   const { toast } = useToast();
 
-  const totalInvestido = investimentos.reduce((acc, inv) => acc + inv.valor, 0);
-  const rendaFixa = investimentos.filter(inv => inv.categoria === 'Renda Fixa').reduce((acc, inv) => acc + inv.valor, 0);
-  const rendaVariavel = investimentos.filter(inv => inv.categoria === 'Renda Variável').reduce((acc, inv) => acc + inv.valor, 0);
-  const rentabilidadeMedia = investimentos.reduce((acc, inv) => acc + (inv.rentabilidade * inv.valor), 0) / totalInvestido;
+  useEffect(() => {
+    loadInvestments();
+  }, []);
 
-  const handleSubmit = (e) => {
+  const loadInvestments = async () => {
+    try {
+      setLoading(true);
+      const response = await investmentsAPI.getAll();
+      setInvestimentos(response.data);
+    } catch (error) {
+      console.error('Erro ao carregar investimentos:', error);
+      toast({
+        title: "Erro",
+        description: "Não foi possível carregar os investimentos",
+        variant: "destructive"
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const valor = parseFloat(novoInvestimento.valor);
     const rentabilidade = parseFloat(novoInvestimento.rentabilidade);
@@ -46,42 +64,70 @@ const Investimentos = () => {
       return;
     }
 
-    const investimento = {
-      id: Date.now(),
-      ...novoInvestimento,
-      valor,
-      rentabilidade
-    };
+    try {
+      setSubmitting(true);
+      
+      const investmentData = {
+        tipo: novoInvestimento.tipo,
+        nome: novoInvestimento.nome,
+        valor,
+        rentabilidade,
+        categoria: novoInvestimento.categoria
+      };
 
-    setInvestimentos([...investimentos, investimento]);
-    setNovoInvestimento({ tipo: '', nome: '', valor: '', rentabilidade: '', categoria: '' });
-    setDialogOpen(false);
-    toast({ title: "Sucesso", description: "Investimento adicionado com sucesso!" });
+      await investmentsAPI.create(investmentData);
+      await loadInvestments();
+      
+      setNovoInvestimento({ tipo: '', nome: '', valor: '', rentabilidade: '', categoria: '' });
+      setDialogOpen(false);
+      toast({ title: "Sucesso", description: "Investimento adicionado com sucesso!" });
+    } catch (error) {
+      console.error('Erro ao criar investimento:', error);
+      toast({
+        title: "Erro",
+        description: "Não foi possível adicionar o investimento",
+        variant: "destructive"
+      });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const calcularInvestimento = () => {
-    const valor = parseFloat(calculadora.valorInicial);
-    const aporte = parseFloat(calculadora.aportesMensais);
-    const taxa = parseFloat(calculadora.rentabilidadeAnual) / 100 / 12;
-    const meses = parseInt(calculadora.tempo) * 12;
+  const calcularInvestimento = async () => {
+    const valor = parseFloat(calculadora.valor_inicial);
+    const aporte = parseFloat(calculadora.aportes_mensais);
+    const taxa = parseFloat(calculadora.rentabilidade_anual);
+    const tempo = parseInt(calculadora.tempo_anos);
 
-    if (isNaN(valor) || isNaN(aporte) || isNaN(taxa) || isNaN(meses)) {
+    if (isNaN(valor) || isNaN(aporte) || isNaN(taxa) || isNaN(tempo)) {
       toast({ title: "Erro", description: "Preencha todos os campos com valores válidos", variant: "destructive" });
       return;
     }
 
-    // Fórmula de juros compostos com aportes mensais
-    const montante = valor * Math.pow(1 + taxa, meses) + aporte * ((Math.pow(1 + taxa, meses) - 1) / taxa);
-    const totalAportado = valor + (aporte * meses);
-    const juros = montante - totalAportado;
-
-    setResultadoCalculo({
-      montante,
-      totalAportado,
-      juros,
-      rentabilidade: (juros / totalAportado) * 100
-    });
+    try {
+      const response = await investmentsAPI.calculate({
+        valor_inicial: valor,
+        aportes_mensais: aporte,
+        rentabilidade_anual: taxa,
+        tempo_anos: tempo
+      });
+      
+      setResultadoCalculo(response.data);
+    } catch (error) {
+      console.error('Erro ao calcular investimento:', error);
+      toast({
+        title: "Erro",
+        description: "Não foi possível calcular o investimento",
+        variant: "destructive"
+      });
+    }
   };
+
+  // Calculate totals
+  const totalInvestido = investimentos.reduce((acc, inv) => acc + inv.valor, 0);
+  const rendaFixa = investimentos.filter(inv => inv.categoria === 'Renda Fixa').reduce((acc, inv) => acc + inv.valor, 0);
+  const rendaVariavel = investimentos.filter(inv => inv.categoria === 'Renda Variável').reduce((acc, inv) => acc + inv.valor, 0);
+  const rentabilidadeMedia = totalInvestido > 0 ? investimentos.reduce((acc, inv) => acc + (inv.rentabilidade * inv.valor), 0) / totalInvestido : 0;
 
   const StatCard = ({ title, value, icon: Icon, color, subtitle }) => (
     <Card className="p-6 bg-white/70 backdrop-blur-sm border-0 shadow-lg hover:shadow-xl transition-all duration-300">
@@ -97,6 +143,17 @@ const Investimentos = () => {
       </div>
     </Card>
   );
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="flex items-center gap-3">
+          <Loader2 className="h-8 w-8 animate-spin text-emerald-600" />
+          <span className="text-lg text-gray-600">Carregando investimentos...</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8">
@@ -128,8 +185,8 @@ const Investimentos = () => {
                     id="valorInicial"
                     type="number"
                     step="0.01"
-                    value={calculadora.valorInicial}
-                    onChange={(e) => setCalculadora({...calculadora, valorInicial: e.target.value})}
+                    value={calculadora.valor_inicial}
+                    onChange={(e) => setCalculadora({...calculadora, valor_inicial: e.target.value})}
                   />
                 </div>
                 <div>
@@ -138,8 +195,8 @@ const Investimentos = () => {
                     id="aportes"
                     type="number"
                     step="0.01"
-                    value={calculadora.aportesMensais}
-                    onChange={(e) => setCalculadora({...calculadora, aportesMensais: e.target.value})}
+                    value={calculadora.aportes_mensais}
+                    onChange={(e) => setCalculadora({...calculadora, aportes_mensais: e.target.value})}
                   />
                 </div>
                 <div>
@@ -148,8 +205,8 @@ const Investimentos = () => {
                     id="rentabilidade"
                     type="number"
                     step="0.01"
-                    value={calculadora.rentabilidadeAnual}
-                    onChange={(e) => setCalculadora({...calculadora, rentabilidadeAnual: e.target.value})}
+                    value={calculadora.rentabilidade_anual}
+                    onChange={(e) => setCalculadora({...calculadora, rentabilidade_anual: e.target.value})}
                   />
                 </div>
                 <div>
@@ -157,8 +214,8 @@ const Investimentos = () => {
                   <Input
                     id="tempo"
                     type="number"
-                    value={calculadora.tempo}
-                    onChange={(e) => setCalculadora({...calculadora, tempo: e.target.value})}
+                    value={calculadora.tempo_anos}
+                    onChange={(e) => setCalculadora({...calculadora, tempo_anos: e.target.value})}
                   />
                 </div>
                 <Button onClick={calcularInvestimento} className="w-full bg-gradient-to-r from-blue-500 to-blue-600">
@@ -169,10 +226,10 @@ const Investimentos = () => {
                   <div className="mt-4 p-4 bg-blue-50 rounded-xl">
                     <h4 className="font-semibold text-blue-800 mb-2">Resultado:</h4>
                     <div className="space-y-1 text-sm">
-                      <p><strong>Montante Final:</strong> R$ {resultadoCalculo.montante.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
-                      <p><strong>Total Aportado:</strong> R$ {resultadoCalculo.totalAportado.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
-                      <p><strong>Juros Ganhos:</strong> R$ {resultadoCalculo.juros.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
-                      <p><strong>Rentabilidade:</strong> {resultadoCalculo.rentabilidade.toFixed(2)}%</p>
+                      <p><strong>Montante Final:</strong> R$ {resultadoCalculo.montante_final?.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
+                      <p><strong>Total Aportado:</strong> R$ {resultadoCalculo.total_aportado?.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
+                      <p><strong>Juros Ganhos:</strong> R$ {resultadoCalculo.juros_ganhos?.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
+                      <p><strong>Rentabilidade:</strong> {resultadoCalculo.rentabilidade_total?.toFixed(2)}%</p>
                     </div>
                   </div>
                 )}
@@ -241,7 +298,7 @@ const Investimentos = () => {
                     />
                   </div>
                   <div>
-                    <Label htmlFor="rentabilidade">Rentabilidade (%)</Label>
+                    <Label htmlFor="rentabilidade">Rentabilidade (% ao mês)</Label>
                     <Input
                       id="rentabilidade"
                       type="number"
@@ -253,8 +310,19 @@ const Investimentos = () => {
                   </div>
                 </div>
                 
-                <Button type="submit" className="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600">
-                  Adicionar Investimento
+                <Button 
+                  type="submit" 
+                  className="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600"
+                  disabled={submitting}
+                >
+                  {submitting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Adicionando...
+                    </>
+                  ) : (
+                    'Adicionar Investimento'
+                  )}
                 </Button>
               </form>
             </DialogContent>
@@ -275,14 +343,14 @@ const Investimentos = () => {
           value={`R$ ${rendaFixa.toLocaleString('pt-BR')}`}
           icon={BarChart3}
           color="from-blue-500 to-blue-600"
-          subtitle={`${((rendaFixa/totalInvestido)*100).toFixed(1)}% da carteira`}
+          subtitle={`${totalInvestido > 0 ? ((rendaFixa/totalInvestido)*100).toFixed(1) : 0}% da carteira`}
         />
         <StatCard
           title="Renda Variável"
           value={`R$ ${rendaVariavel.toLocaleString('pt-BR')}`}
           icon={TrendingUp}
           color="from-orange-500 to-orange-600"
-          subtitle={`${((rendaVariavel/totalInvestido)*100).toFixed(1)}% da carteira`}
+          subtitle={`${totalInvestido > 0 ? ((rendaVariavel/totalInvestido)*100).toFixed(1) : 0}% da carteira`}
         />
         <StatCard
           title="Rentabilidade Média"
@@ -297,48 +365,70 @@ const Investimentos = () => {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="lg:col-span-1 p-6 bg-white/70 backdrop-blur-sm border-0 shadow-xl">
           <h3 className="text-xl font-bold text-gray-900 mb-4">Distribuição da Carteira</h3>
-          <div className="space-y-4">
-            <div>
-              <div className="flex justify-between text-sm mb-2">
-                <span>Renda Fixa</span>
-                <span>{((rendaFixa/totalInvestido)*100).toFixed(1)}%</span>
+          {totalInvestido > 0 ? (
+            <div className="space-y-4">
+              <div>
+                <div className="flex justify-between text-sm mb-2">
+                  <span>Renda Fixa</span>
+                  <span>{((rendaFixa/totalInvestido)*100).toFixed(1)}%</span>
+                </div>
+                <Progress value={(rendaFixa/totalInvestido)*100} className="h-3" />
               </div>
-              <Progress value={(rendaFixa/totalInvestido)*100} className="h-3" />
-            </div>
-            <div>
-              <div className="flex justify-between text-sm mb-2">
-                <span>Renda Variável</span>
-                <span>{((rendaVariavel/totalInvestido)*100).toFixed(1)}%</span>
+              <div>
+                <div className="flex justify-between text-sm mb-2">
+                  <span>Renda Variável</span>
+                  <span>{((rendaVariavel/totalInvestido)*100).toFixed(1)}%</span>
+                </div>
+                <Progress value={(rendaVariavel/totalInvestido)*100} className="h-3" />
               </div>
-              <Progress value={(rendaVariavel/totalInvestido)*100} className="h-3" />
             </div>
-          </div>
+          ) : (
+            <div className="text-center py-8 text-gray-500">
+              <PieChart className="h-12 w-12 mx-auto mb-2 opacity-50" />
+              <p>Sem investimentos</p>
+            </div>
+          )}
         </Card>
 
         {/* Investments List */}
         <Card className="lg:col-span-2 p-6 bg-white/70 backdrop-blur-sm border-0 shadow-xl">
           <h3 className="text-xl font-bold text-gray-900 mb-4">Meus Investimentos</h3>
-          <div className="space-y-3">
-            {investimentos.map((inv) => (
-              <div key={inv.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-xl hover:bg-gray-100 transition-colors">
-                <div>
-                  <div className="flex items-center gap-3">
-                    <Badge variant="outline" className="text-xs">
-                      {inv.tipo}
-                    </Badge>
-                    <span className="font-semibold text-gray-900">{inv.nome}</span>
+          {investimentos.length === 0 ? (
+            <div className="text-center py-12">
+              <AlertCircle className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+              <h4 className="text-lg font-semibold text-gray-600 mb-2">Nenhum investimento cadastrado</h4>
+              <p className="text-gray-500 mb-4">Comece adicionando seu primeiro investimento!</p>
+              <Button 
+                onClick={() => setDialogOpen(true)}
+                className="bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600"
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Adicionar Primeiro Investimento
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {investimentos.map((inv) => (
+                <div key={inv.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-xl hover:bg-gray-100 transition-colors">
+                  <div>
+                    <div className="flex items-center gap-3">
+                      <Badge variant="outline" className="text-xs">
+                        {inv.tipo}
+                      </Badge>
+                      <span className="font-semibold text-gray-900">{inv.nome}</span>
+                    </div>
+                    <p className="text-sm text-gray-600 mt-1">{inv.categoria}</p>
                   </div>
-                  <p className="text-sm text-gray-600 mt-1">{inv.categoria}</p>
+                  <div className="text-right">
+                    <p className="font-bold text-gray-900">R$ {inv.valor.toLocaleString('pt-BR')}</p>
+                    <p className={`text-sm font-medium ${inv.rentabilidade > 0 ? 'text-emerald-600' : 'text-red-500'}`}>
+                      {inv.rentabilidade > 0 ? '+' : ''}{inv.rentabilidade.toFixed(2)}%
+                    </p>
+                  </div>
                 </div>
-                <div className="text-right">
-                  <p className="font-bold text-gray-900">R$ {inv.valor.toLocaleString('pt-BR')}</p>
-                  <p className={`text-sm font-medium ${inv.rentabilidade > 0 ? 'text-emerald-600' : 'text-red-500'}`}>
-                    {inv.rentabilidade > 0 ? '+' : ''}{inv.rentabilidade.toFixed(2)}%
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </Card>
       </div>
     </div>
