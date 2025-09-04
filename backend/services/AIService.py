@@ -1,12 +1,16 @@
 import os
 import json
 from typing import Dict, List
-from emergentintegrations import EmergentLLM
+from emergentintegrations.llm.chat import LlmChat, UserMessage
 
 class AIService:
     def __init__(self):
         self.llm_key = os.getenv('EMERGENT_LLM_KEY', 'sk-emergent-d48C511B32e2f8bE7A')
-        self.client = EmergentLLM(api_key=self.llm_key)
+        self.client = LlmChat(
+            api_key=self.llm_key,
+            session_id="finance_ia_session",
+            system_message="Você é um consultor financeiro especialista em investimentos e planejamento financeiro no Brasil."
+        )
     
     async def gerar_resposta_personalizada(self, pergunta: str, dados_usuario: Dict = None) -> Dict:
         """Gera resposta personalizada usando IA"""
