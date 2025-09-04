@@ -43,6 +43,7 @@ investment_controller = InvestmentController(db)
 goal_controller = GoalController(db)
 dashboard_controller = DashboardController(db)
 ai_controller = AIController(db)
+profile_controller = UserProfileController(db)
 
 # ===============================
 # DASHBOARD ROUTES
