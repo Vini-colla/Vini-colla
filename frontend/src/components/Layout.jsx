@@ -35,6 +35,17 @@ const Layout = ({ children }) => {
 
   useEffect(() => {
     loadProfile();
+    
+    // Listen for profile updates
+    const handleProfileUpdate = () => {
+      setTimeout(loadProfile, 500); // Small delay to ensure save completed
+    };
+    
+    window.addEventListener('profileUpdated', handleProfileUpdate);
+    
+    return () => {
+      window.removeEventListener('profileUpdated', handleProfileUpdate);
+    };
   }, []);
 
   // Reload profile when location changes to /perfil (after profile creation/update)
