@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { cn } from '../lib/utils';
 import { 
@@ -14,9 +14,12 @@ import {
   X
 } from 'lucide-react';
 import { Button } from './ui/button';
+import { profileAPI } from '../services/api';
 
 const Layout = ({ children }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [profile, setProfile] = useState(null);
+  const [profileLoading, setProfileLoading] = useState(true);
   const location = useLocation();
 
   const menuItems = [
@@ -29,6 +32,57 @@ const Layout = ({ children }) => {
     { path: '/perfil', label: 'Meu Perfil', icon: User },
     { path: '/dicas', label: 'Dicas IA', icon: Lightbulb }
   ];
+
+  useEffect(() => {
+    loadProfile();
+  }, []);
+
+  // Reload profile when location changes to /perfil (after profile creation/update)
+  useEffect(() => {
+    if (location.pathname === '/perfil') {
+      // Small delay to ensure profile was saved
+      const timer = setTimeout(loadProfile, 1000);
+      return () => clearTimeout(timer);
+    }
+  }, [location.pathname]);
+
+  const loadProfile = async () => {
+    try {
+      setProfileLoading(true);
+      const response = await profileAPI.get();
+      setProfile(response.data);
+    } catch (error) {
+      // Profile doesn't exist yet - this is normal for new users
+      setProfile(null);
+    } finally {
+      setProfileLoading(false);
+    }
+  };
+
+  const getProfileDisplayName = () => {
+    if (profile?.nome) {
+      return profile.nome.split(' ')[0]; // First name only
+    }
+    return 'Usuário';
+  };
+
+  const getProfileRole = () => {
+    if (profile?.profissao) {
+      return profile.profissao;
+    }
+    return 'Investidor';
+  };
+
+  const getProfileInitials = () => {
+    if (profile?.nome) {
+      const names = profile.nome.split(' ');
+      if (names.length >= 2) {
+        return `${names[0][0]}${names[1][0]}`.toUpperCase();
+      }
+      return names[0][0].toUpperCase();
+    }
+    return 'U';
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-emerald-50 to-teal-50">
@@ -82,15 +136,38 @@ const Layout = ({ children }) => {
 
         <div className="absolute bottom-6 left-6 right-6">
           <div className="bg-gradient-to-r from-emerald-100 to-teal-100 rounded-xl p-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full flex items-center justify-center text-white font-bold">
-                M
+            {profileLoading ? (
+              <div className="animate-pulse">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-gray-300 rounded-full"></div>
+                  <div>
+                    <div className="h-4 bg-gray-300 rounded w-20 mb-1"></div>
+                    <div className="h-3 bg-gray-300 rounded w-16"></div>
+                  </div>
+                </div>
               </div>
-              <div>
-                <p className="font-semibold text-gray-800">Maria Silva</p>
-                <p className="text-xs text-gray-600">Investidora</p>
+            ) : (
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full flex items-center justify-center text-white font-bold">
+                  {getProfileInitials()}
+                </div>
+                <div>
+                  <p className="font-semibold text-gray-800">{getProfileDisplayName()}</p>
+                  <p className="text-xs text-gray-600">{getProfileRole()}</p>
+                </div>
               </div>
-            </div>
+            )}
+            
+            {!profile && !profileLoading && (
+              <div className="mt-3">
+                <Link 
+                  to="/perfil"
+                  className="text-xs text-emerald-600 hover:text-emerald-700 font-medium"
+                >
+                  Complete seu perfil →
+                </Link>
+              </div>
+            )}
           </div>
         </div>
       </div>
