@@ -200,6 +200,48 @@ async def simular_estrategia(simulacao_data: StrategySimulationRequest):
     return await ai_controller.simular_estrategia(simulacao_data)
 
 # ===============================
+# PROFILE ROUTES
+# ===============================
+
+@api_router.post("/perfil", response_model=UserProfile)
+async def create_profile(profile: UserProfileCreate):
+    """Criar perfil do usuário"""
+    return await profile_controller.create_profile(profile)
+
+@api_router.get("/perfil")
+async def get_profile():
+    """Buscar perfil do usuário"""
+    profile = await profile_controller.get_profile()
+    if not profile:
+        raise HTTPException(status_code=404, detail="Perfil não encontrado")
+    return profile
+
+@api_router.put("/perfil", response_model=UserProfile)
+async def update_profile(update_data: UserProfileUpdate):
+    """Atualizar perfil do usuário"""
+    return await profile_controller.update_profile(update_data)
+
+@api_router.delete("/perfil")
+async def delete_profile():
+    """Deletar perfil do usuário"""
+    return await profile_controller.delete_profile()
+
+@api_router.get("/perfil/resumo")
+async def get_profile_summary():
+    """Resumo do perfil"""
+    return await profile_controller.get_profile_summary()
+
+@api_router.get("/perfil/recomendacoes")
+async def get_investment_recommendations():
+    """Recomendações de investimento baseadas no perfil"""
+    return await profile_controller.get_investment_recommendations()
+
+@api_router.get("/perfil/oportunidades")
+async def get_income_opportunities():
+    """Oportunidades de renda extra baseadas no perfil"""
+    return await profile_controller.get_income_opportunities()
+
+# ===============================
 # LEGACY ROUTES (for compatibility)
 # ===============================
 
