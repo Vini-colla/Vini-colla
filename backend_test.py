@@ -543,6 +543,15 @@ class FinanceIAAPITester:
         test_results['strategy_simulation'] = self.test_strategy_simulation()
         test_results['dashboard_with_data'] = self.test_dashboard_with_data()
         
+        # Profile tests
+        test_results['create_profile'] = self.test_create_profile()
+        test_results['get_profile'] = self.test_get_profile()
+        test_results['profile_summary'] = self.test_profile_summary()
+        test_results['investment_recommendations'] = self.test_investment_recommendations()
+        test_results['income_opportunities'] = self.test_income_opportunities()
+        test_results['update_profile'] = self.test_update_profile()
+        test_results['delete_profile'] = self.test_delete_profile()
+        
         # Summary
         print("\n" + "=" * 60)
         print("📋 TEST SUMMARY")
