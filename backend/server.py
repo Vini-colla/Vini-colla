@@ -20,6 +20,7 @@ from controllers.InvestmentController import InvestmentController
 from controllers.GoalController import GoalController
 from controllers.DashboardController import DashboardController
 from controllers.AIController import AIController
+from controllers.UserProfileController import UserProfileController
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
