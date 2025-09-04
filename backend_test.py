@@ -574,6 +574,8 @@ class FinanceIAAPITester:
             print(f"Created {len(self.created_ids['investments'])} investments")
         if self.created_ids['goals']:
             print(f"Created {len(self.created_ids['goals'])} goals")
+        if self.created_ids['profile']:
+            print(f"Created and tested profile: {self.created_ids['profile']}")
         
         return test_results
 
