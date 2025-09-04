@@ -342,3 +342,5 @@ test_plan:
 agent_communication:
   - agent: "testing"
     message: "Completed comprehensive backend testing of FinanceIA API. Fixed critical AI integration issue by updating EmergentLLM import to use LlmChat from emergentintegrations.llm.chat. All 11 backend endpoints tested successfully with 100% pass rate. Created test data: 3 transactions, 3 investments, 2 goals. Verified data persistence, API responses, and dashboard aggregation. Backend is fully functional and ready for production use."
+  - agent: "testing"
+    message: "PROFILE TESTING COMPLETE: Successfully tested all 7 new user profile endpoints with 100% pass rate. All profile APIs working correctly: POST /api/perfil (creation), GET /api/perfil (retrieval), PUT /api/perfil (update), DELETE /api/perfil (deletion), GET /api/perfil/resumo (summary with completion %), GET /api/perfil/recomendacoes (personalized investment recommendations), GET /api/perfil/oportunidades (income opportunities based on skills/interests). Comprehensive profile system fully functional with proper business logic, data validation, and MongoDB persistence. Total backend test suite: 18/18 tests passed."
