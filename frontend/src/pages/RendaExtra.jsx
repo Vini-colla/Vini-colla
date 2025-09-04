@@ -1,10 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { aiAPI } from '../services/api';
+import { profileAPI } from '../services/api';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
-import { Input } from '../components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { useToast } from '../hooks/use-toast';
 import { 
@@ -25,7 +23,9 @@ import {
   ShoppingBag,
   Loader2,
   Target,
-  Star
+  Star,
+  User,
+  ArrowRight
 } from 'lucide-react';
 
 const RendaExtra = () => {
@@ -34,20 +34,35 @@ const RendaExtra = () => {
     medio: [],
     longo: []
   });
+  const [profile, setProfile] = useState(null);
+  const [opportunities, setOpportunities] = useState(null);
   const [loading, setLoading] = useState(true);
   const [selectedMethod, setSelectedMethod] = useState(null);
-  const [userProfile, setUserProfile] = useState({
-    idade: 32,
-    profissao: 'Desenvolvedor',
-    tempo_disponivel: 'medio',
-    investimento_inicial: 5000,
-    habilidades: ['Programação', 'Design', 'Marketing']
-  });
   const { toast } = useToast();
 
   useEffect(() => {
     loadRendaExtraMethods();
+    loadProfileData();
   }, []);
+
+  const loadProfileData = async () => {
+    try {
+      const [profileResponse, opportunitiesResponse] = await Promise.allSettled([
+        profileAPI.get(),
+        profileAPI.getIncomeOpportunities()
+      ]);
+
+      if (profileResponse.status === 'fulfilled') {
+        setProfile(profileResponse.value.data);
+      }
+
+      if (opportunitiesResponse.status === 'fulfilled') {
+        setOpportunities(opportunitiesResponse.value.data);
+      }
+    } catch (error) {
+      console.error('Erro ao carregar dados do perfil:', error);
+    }
+  };
 
   const loadRendaExtraMethods = async () => {
     try {
@@ -291,22 +306,119 @@ const RendaExtra = () => {
   };
 
   const getRecommendationScore = (method) => {
+    if (!profile) return 0;
+    
     let score = 0;
     
-    // Score baseado no investimento disponível
-    if (method.investimento_min <= userProfile.investimento_inicial) score += 3;
-    else if (method.investimento_min <= userProfile.investimento_inicial * 2) score += 1;
+    // Score baseado no investimento disponível (saldo mensal * 6 meses)
+    const capacidadeInvestimento = (profile.renda_atual - profile.gastos_fixos_mensais) * 6;
+    if (method.investimento_min <= capacidadeInvestimento) score += 3;
+    else if (method.investimento_min <= capacidadeInvestimento * 2) score += 1;
     
     // Score baseado nas habilidades
     const hasMatchingSkills = method.habilidades.some(skill => 
-      userProfile.habilidades.some(userSkill => 
+      profile.habilidades.some(userSkill => 
         skill.toLowerCase().includes(userSkill.toLowerCase()) || 
         userSkill.toLowerCase().includes(skill.toLowerCase())
       )
     );
     if (hasMatchingSkills) score += 2;
     
+    // Score baseado no tempo disponível
+    if (profile.tempo_disponivel === 'muito' && method.dificuldade !== 'muito alta') score += 1;
+    if (profile.tempo_disponivel === 'medio' && ['baixa', 'média'].includes(method.dificuldade)) score += 1;
+    
     return score;
+  };
+
+  const ProfileSummary = ({ profile }) => {
+    if (!profile) return null;
+
+    const saldoMensal = profile.renda_atual - profile.gastos_fixos_mensais;
+    const capacidadeInvestimento = saldoMensal * 6; // 6 meses de poupança
+
+    return (
+      <Card className="p-6 bg-gradient-to-r from-emerald-50 to-teal-50 border-0 shadow-xl mb-6">
+        <div className="flex items-center gap-4 mb-4">
+          <div className="p-3 bg-gradient-to-r from-emerald-500 to-teal-500 rounded-xl">
+            <User className="h-8 w-8 text-white" />
+          </div>
+          <div>
+            <h3 className="text-xl font-bold text-gray-900">Perfil de {profile.nome.split(' ')[0]} para Renda Extra</h3>
+            <p className="text-gray-600">{profile.profissao} • {profile.tempo_disponivel} tempo disponível</p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="bg-white/70 p-4 rounded-xl">
+            <div className="flex items-center gap-2 mb-2">
+              <DollarSign className="h-5 w-5 text-emerald-600" />
+              <span className="font-medium text-gray-900">Capacidade de Investimento</span>
+            </div>
+            <p className="text-xl font-bold text-emerald-600">
+              R$ {capacidadeInvestimento.toLocaleString('pt-BR')}
+            </p>
+            <p className="text-xs text-gray-600">Baseado em 6 meses de poupança</p>
+          </div>
+
+          <div className="bg-white/70 p-4 rounded-xl">
+            <div className="flex items-center gap-2 mb-2">
+              <Lightbulb className="h-5 w-5 text-blue-600" />
+              <span className="font-medium text-gray-900">Principais Habilidades</span>
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {profile.habilidades?.slice(0, 3).map((skill, index) => (
+                <Badge key={index} variant="outline" className="text-xs">
+                  {skill}
+                </Badge>
+              ))}
+            </div>
+          </div>
+
+          <div className="bg-white/70 p-4 rounded-xl">
+            <div className="flex items-center gap-2 mb-2">
+              <Target className="h-5 w-5 text-purple-600" />
+              <span className="font-medium text-gray-900">Áreas de Interesse</span>
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {profile.areas_interesse?.slice(0, 2).map((area, index) => (
+                <Badge key={index} variant="outline" className="text-xs">
+                  {area}
+                </Badge>
+              ))}
+            </div>
+          </div>
+        </div>
+      </Card>
+    );
+  };
+
+  const PersonalizedOpportunities = ({ opportunities }) => {
+    if (!opportunities?.opportunities?.length) return null;
+
+    return (
+      <Card className="p-6 bg-white/70 backdrop-blur-sm border-0 shadow-xl mb-6">
+        <div className="flex items-center gap-3 mb-4">
+          <div className="p-2 bg-gradient-to-r from-purple-500 to-pink-500 rounded-xl">
+            <Star className="h-6 w-6 text-white" />
+          </div>
+          <div>
+            <h3 className="text-xl font-bold text-gray-900">Oportunidades Personalizadas para Você</h3>
+            <p className="text-sm text-gray-600">Baseadas no seu perfil, habilidades e tempo disponível</p>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          {opportunities.opportunities.slice(0, 6).map((opp, index) => (
+            <div key={index} className="p-3 bg-gradient-to-r from-purple-50 to-pink-50 rounded-xl border-l-4 border-purple-400">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium text-purple-800">{opp}</span>
+                <ArrowRight className="h-4 w-4 text-purple-600" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card>
+    );
   };
 
   const MethodCard = ({ method, timeframe }) => {
@@ -395,24 +507,18 @@ const RendaExtra = () => {
       {/* Header */}
       <div className="text-center">
         <h1 className="text-4xl font-bold bg-gradient-to-r from-emerald-600 to-teal-600 bg-clip-text text-transparent mb-2">
-          Renda Extra Inteligente
+          {profile ? `Renda Extra para ${profile.nome.split(' ')[0]}` : 'Renda Extra Inteligente'}
         </h1>
-        <p className="text-gray-600">Métodos práticos e plausíveis para aumentar sua renda</p>
+        <p className="text-gray-600">
+          {profile ? 'Métodos personalizados baseados no seu perfil' : 'Métodos práticos e plausíveis para aumentar sua renda'}
+        </p>
       </div>
 
       {/* Profile Summary */}
-      <Card className="p-6 bg-gradient-to-r from-emerald-50 to-teal-50 border-0 shadow-xl">
-        <div className="flex items-center gap-4">
-          <Target className="h-8 w-8 text-emerald-600" />
-          <div>
-            <h3 className="text-lg font-bold text-gray-900">Seu Perfil</h3>
-            <p className="text-sm text-gray-600">
-              {userProfile.profissao} • {userProfile.idade} anos • 
-              Investimento disponível: R$ {userProfile.investimento_inicial.toLocaleString('pt-BR')}
-            </p>
-          </div>
-        </div>
-      </Card>
+      <ProfileSummary profile={profile} />
+
+      {/* Personalized Opportunities */}
+      <PersonalizedOpportunities opportunities={opportunities} />
 
       {/* Methods by Timeframe */}
       <Tabs defaultValue="curto" className="w-full">
@@ -507,6 +613,17 @@ const RendaExtra = () => {
                     <p className="font-bold text-emerald-600">{selectedMethod.renda_estimada}</p>
                   </div>
                 </div>
+
+                {profile && (
+                  <div className="p-4 bg-emerald-50 rounded-xl">
+                    <h4 className="font-semibold text-emerald-800 mb-2">💡 Dica Personalizada:</h4>
+                    <p className="text-sm text-emerald-700">
+                      Com seu perfil ({profile.profissao}, {profile.tempo_disponivel} tempo disponível), 
+                      esta oportunidade tem {getRecommendationScore(selectedMethod) >= 3 ? 'alta' : 'média'} compatibilidade 
+                      com suas habilidades e recursos disponíveis.
+                    </p>
+                  </div>
+                )}
 
                 <Button 
                   className="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600"
