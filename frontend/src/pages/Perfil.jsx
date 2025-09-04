@@ -133,6 +133,19 @@ const Perfil = () => {
           title: "Sucesso",
           description: profile ? "Perfil atualizado com sucesso!" : "Perfil criado com sucesso!"
         });
+        
+        // Trigger a custom event to notify Layout to reload profile
+        window.dispatchEvent(new CustomEvent('profileUpdated'));
+        
+        // If creating profile for first time, show welcome message
+        if (!profile) {
+          setTimeout(() => {
+            toast({
+              title: "Bem-vindo(a) à FinanceIA!",
+              description: "Agora você terá recomendações personalizadas baseadas no seu perfil.",
+            });
+          }, 1000);
+        }
       } else {
         throw new Error('Erro ao salvar perfil');
       }
