@@ -26,7 +26,8 @@ class FinanceIAAPITester:
         self.created_ids = {
             'transactions': [],
             'investments': [],
-            'goals': []
+            'goals': [],
+            'profile': None
         }
         
     def test_health_check(self):
