@@ -331,6 +331,180 @@ class FinanceIAAPITester:
             print(f"❌ Strategy simulation error: {e}")
             return False
     
+    def test_create_profile(self):
+        """Test POST /api/perfil - Create user profile"""
+        print("\n👤 Testing Profile Creation...")
+        
+        profile_data = {
+            "nome": "Maria Silva",
+            "idade": 32,
+            "profissao": "Desenvolvedora de Software",
+            "renda_atual": 8500.0,
+            "tipo_investidor": "moderado",
+            "nivel_conhecimento": "intermediario",
+            "sonhos": ["Comprar casa própria", "Viagem para Europa", "Independência financeira"],
+            "valor_sonho_principal": 350000.0,
+            "prazo_sonho_principal": "8 anos",
+            "gastos_fixos_mensais": 4200.0,
+            "reserva_emergencia": 15000.0,
+            "dividas": 5000.0,
+            "habilidades": ["programacao", "design", "idiomas"],
+            "experiencias_renda_extra": ["Freelancer", "Aulas particulares"],
+            "tempo_disponivel": "medio",
+            "areas_interesse": ["tecnologia", "financas", "educacao"]
+        }
+        
+        try:
+            response = self.session.post(
+                f"{self.base_url}/perfil",
+                json=profile_data,
+                headers={"Content-Type": "application/json"}
+            )
+            print(f"Status Code: {response.status_code}")
+            
+            if response.status_code == 200:
+                data = response.json()
+                self.created_ids['profile'] = data.get('id')
+                print(f"✅ Profile created: {data.get('nome')}")
+                print(f"Profile ID: {data.get('id')}")
+                return True
+            else:
+                print(f"❌ Profile creation failed: {response.text}")
+                return False
+        except Exception as e:
+            print(f"❌ Profile creation error: {e}")
+            return False
+    
+    def test_get_profile(self):
+        """Test GET /api/perfil - Get user profile"""
+        print("\n👤 Testing Get Profile...")
+        try:
+            response = self.session.get(f"{self.base_url}/perfil")
+            print(f"Status Code: {response.status_code}")
+            
+            if response.status_code == 200:
+                data = response.json()
+                print(f"✅ Profile retrieved: {data.get('nome')}")
+                print(f"Tipo investidor: {data.get('tipo_investidor')}")
+                print(f"Renda atual: R$ {data.get('renda_atual'):,.2f}")
+                return True
+            else:
+                print(f"❌ Get profile failed: {response.text}")
+                return False
+        except Exception as e:
+            print(f"❌ Get profile error: {e}")
+            return False
+    
+    def test_profile_summary(self):
+        """Test GET /api/perfil/resumo - Get profile summary"""
+        print("\n📊 Testing Profile Summary...")
+        try:
+            response = self.session.get(f"{self.base_url}/perfil/resumo")
+            print(f"Status Code: {response.status_code}")
+            
+            if response.status_code == 200:
+                data = response.json()
+                print(f"✅ Profile summary: {json.dumps(data, indent=2)}")
+                print(f"Completion: {data.get('completion_percentage')}%")
+                return True
+            else:
+                print(f"❌ Profile summary failed: {response.text}")
+                return False
+        except Exception as e:
+            print(f"❌ Profile summary error: {e}")
+            return False
+    
+    def test_investment_recommendations(self):
+        """Test GET /api/perfil/recomendacoes - Get investment recommendations"""
+        print("\n💡 Testing Investment Recommendations...")
+        try:
+            response = self.session.get(f"{self.base_url}/perfil/recomendacoes")
+            print(f"Status Code: {response.status_code}")
+            
+            if response.status_code == 200:
+                data = response.json()
+                print(f"✅ Investment recommendations: {json.dumps(data, indent=2)}")
+                print(f"Risk profile: {data.get('risk_profile')}")
+                print(f"Monthly capacity: R$ {data.get('monthly_capacity'):,.2f}")
+                return True
+            else:
+                print(f"❌ Investment recommendations failed: {response.text}")
+                return False
+        except Exception as e:
+            print(f"❌ Investment recommendations error: {e}")
+            return False
+    
+    def test_income_opportunities(self):
+        """Test GET /api/perfil/oportunidades - Get income opportunities"""
+        print("\n💰 Testing Income Opportunities...")
+        try:
+            response = self.session.get(f"{self.base_url}/perfil/oportunidades")
+            print(f"Status Code: {response.status_code}")
+            
+            if response.status_code == 200:
+                data = response.json()
+                print(f"✅ Income opportunities: {json.dumps(data, indent=2)}")
+                print(f"Time available: {data.get('time_available')}")
+                print(f"Skills count: {data.get('skills_count')}")
+                return True
+            else:
+                print(f"❌ Income opportunities failed: {response.text}")
+                return False
+        except Exception as e:
+            print(f"❌ Income opportunities error: {e}")
+            return False
+    
+    def test_update_profile(self):
+        """Test PUT /api/perfil - Update user profile"""
+        print("\n✏️ Testing Profile Update...")
+        
+        update_data = {
+            "renda_atual": 9000.0,
+            "reserva_emergencia": 20000.0,
+            "sonhos": ["Comprar casa própria", "Viagem para Europa", "Independência financeira", "Carro novo"],
+            "areas_interesse": ["tecnologia", "financas", "educacao", "investimentos"]
+        }
+        
+        try:
+            response = self.session.put(
+                f"{self.base_url}/perfil",
+                json=update_data,
+                headers={"Content-Type": "application/json"}
+            )
+            print(f"Status Code: {response.status_code}")
+            
+            if response.status_code == 200:
+                data = response.json()
+                print(f"✅ Profile updated: {data.get('nome')}")
+                print(f"New income: R$ {data.get('renda_atual'):,.2f}")
+                print(f"New emergency fund: R$ {data.get('reserva_emergencia'):,.2f}")
+                return True
+            else:
+                print(f"❌ Profile update failed: {response.text}")
+                return False
+        except Exception as e:
+            print(f"❌ Profile update error: {e}")
+            return False
+    
+    def test_delete_profile(self):
+        """Test DELETE /api/perfil - Delete user profile"""
+        print("\n🗑️ Testing Profile Deletion...")
+        try:
+            response = self.session.delete(f"{self.base_url}/perfil")
+            print(f"Status Code: {response.status_code}")
+            
+            if response.status_code == 200:
+                data = response.json()
+                print(f"✅ Profile deleted: {data.get('message')}")
+                self.created_ids['profile'] = None
+                return True
+            else:
+                print(f"❌ Profile deletion failed: {response.text}")
+                return False
+        except Exception as e:
+            print(f"❌ Profile deletion error: {e}")
+            return False
+    
     def test_dashboard_with_data(self):
         """8. Verificar dashboard após dados /api/dashboard"""
         print("\n📊 Testing Dashboard with Data...")
