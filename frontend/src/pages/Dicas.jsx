@@ -1,76 +1,101 @@
-import React, { useState } from 'react';
-import { mockData } from '../mock';
+import React, { useState, useEffect } from 'react';
+import { aiAPI } from '../services/api';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
-import { Input } from '../components/ui/input';
 import { Textarea } from '../components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
-import { Lightbulb, Brain, MessageCircle, TrendingUp, DollarSign, Target, Send, Sparkles } from 'lucide-react';
+import { Lightbulb, Brain, MessageCircle, TrendingUp, DollarSign, Target, Send, Sparkles, Loader2, AlertCircle } from 'lucide-react';
+import { useToast } from '../hooks/use-toast';
 
 const Dicas = () => {
-  const [dicas] = useState(mockData.dicas);
   const [pergunta, setPergunta] = useState('');
   const [categoria, setCategoria] = useState('geral');
   const [respostaIA, setRespostaIA] = useState(null);
+  const [dicasPersonalizadas, setDicasPersonalizadas] = useState([]);
+  const [perguntasRapidas, setPerguntasRapidas] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [loadingDicas, setLoadingDicas] = useState(true);
+  const { toast } = useToast();
 
-  const perguntasRapidas = [
-    "Como diversificar minha carteira de investimentos?",
-    "Qual é a melhor estratégia para minha idade?", 
-    "Como aumentar minha reserva de emergência?",
-    "Quais investimentos têm melhor custo-benefício?",
-    "Como criar múltiplas fontes de renda?"
-  ];
+  useEffect(() => {
+    loadInitialData();
+  }, []);
 
-  const simularRespostaIA = (pergunta) => {
-    setLoading(true);
-    
-    // Simulando resposta da IA baseada na pergunta
-    setTimeout(() => {
-      const respostas = {
-        "diversificar": {
-          titulo: "Estratégia de Diversificação Personalizada",
-          conteudo: "Com base no seu perfil e patrimônio atual de R$ 188.000, recomendo: 1) Manter 60% em renda fixa (CDBs, Tesouro IPCA+), 2) 30% em renda variável (ações de dividendos e FIIs), 3) 10% em alternativas (REITs internacionais ou criptomoedas). Considere rebalancear trimestralmente.",
-          acoes: ["Reduzir concentração em renda fixa", "Aumentar posição em FIIs", "Considerar investimentos internacionais"]
-        },
-        "idade": {
-          titulo: "Estratégia por Faixa Etária (32 anos)",
-          conteudo: "Aos 32 anos, você está na fase ideal para crescimento patrimonial. Pode assumir mais riscos: 1) 40% renda fixa, 2) 50% renda variável, 3) 10% alternativos. Foque em ações de crescimento e FIIs. Com 33 anos até a aposentadoria, tem tempo para se recuperar de volatilidades.",
-          acoes: ["Aumentar alocação em ações", "Investir em educação financeira", "Criar metas de longo prazo"]
-        },
-        "reserva": {
-          titulo: "Plano para Reserva de Emergência",
-          conteudo: "Sua reserva atual cobre 4,4 meses de gastos. Para chegar aos 6 meses ideais, precisa de mais R$ 6.500. Sugestão: aportar R$ 1.083/mês por 6 meses em CDB com liquidez diária ou conta remunerada do Nubank (100% CDI).",
-          acoes: ["Automatizar aportes mensais", "Escolher investimento com liquidez", "Revisar gastos essenciais"]
-        },
-        "default": {
-          titulo: "Análise Personalizada",
-          conteudo: "Com base nos seus dados financeiros, identifiquei algumas oportunidades de otimização. Seu patrimônio está bem diversificado, mas há espaço para melhorar a rentabilidade mantendo o risco controlado.",
-          acoes: ["Revisar estratégia atual", "Considerar novas oportunidades", "Manter disciplina nos aportes"]
-        }
-      };
-
-      let resposta = respostas.default;
+  const loadInitialData = async () => {
+    try {
+      setLoadingDicas(true);
       
-      if (pergunta.toLowerCase().includes('diversifi')) resposta = respostas.diversificar;
-      else if (pergunta.toLowerCase().includes('idade') || pergunta.toLowerCase().includes('estratégia')) resposta = respostas.idade;
-      else if (pergunta.toLowerCase().includes('reserva') || pergunta.toLowerCase().includes('emergência')) resposta = respostas.reserva;
+      // Carregar perguntas rápidas e dicas personalizadas
+      const [perguntasResponse, dicasResponse] = await Promise.all([
+        aiAPI.getQuickTips(),
+        aiAPI.getPersonalizedTips()
+      ]);
       
-      setRespostaIA(resposta);
-      setLoading(false);
-    }, 2000);
+      setPerguntasRapidas(perguntasResponse.data || []);
+      setDicasPersonalizadas(dicasResponse.data || []);
+    } catch (error) {
+      console.error('Erro ao carregar dados iniciais:', error);
+      toast({
+        title: "Erro",
+        description: "Não foi possível carregar as dicas",
+        variant: "destructive"
+      });
+    } finally {
+      setLoadingDicas(false);
+    }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!pergunta.trim()) return;
-    simularRespostaIA(pergunta);
+    
+    try {
+      setLoading(true);
+      setRespostaIA(null);
+      
+      const response = await aiAPI.askQuestion({
+        pergunta: pergunta.trim(),
+        categoria
+      });
+      
+      setRespostaIA(response.data);
+    } catch (error) {
+      console.error('Erro ao processar pergunta:', error);
+      toast({
+        title: "Erro",
+        description: "Não foi possível processar sua pergunta. Tente novamente.",
+        variant: "destructive"
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const usarPerguntaRapida = (perguntaRapida) => {
-    setPergunta(perguntaRapida);
-    simularRespostaIA(perguntaRapida);
+  const usarPerguntaRapida = async (perguntaRapida) => {
+    setPergunta(perguntaRapida.titulo);
+    setCategoria(perguntaRapida.categoria || 'geral');
+    
+    try {
+      setLoading(true);
+      setRespostaIA(null);
+      
+      const response = await aiAPI.askQuestion({
+        pergunta: perguntaRapida.titulo,
+        categoria: perguntaRapida.categoria || 'geral'
+      });
+      
+      setRespostaIA(response.data);
+    } catch (error) {
+      console.error('Erro ao processar pergunta rápida:', error);
+      toast({
+        title: "Erro",
+        description: "Não foi possível processar a pergunta. Tente novamente.",
+        variant: "destructive"
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   const getPrioridadeColor = (prioridade) => {
@@ -114,22 +139,25 @@ const Dicas = () => {
         </div>
 
         {/* Quick Questions */}
-        <div className="mb-6">
-          <h4 className="text-sm font-semibold text-gray-700 mb-3">Perguntas Rápidas:</h4>
-          <div className="flex flex-wrap gap-2">
-            {perguntasRapidas.map((perguntaRapida, index) => (
-              <Button
-                key={index}
-                variant="outline"
-                size="sm"
-                className="text-xs border-blue-200 text-blue-700 hover:bg-blue-50"
-                onClick={() => usarPerguntaRapida(perguntaRapida)}
-              >
-                {perguntaRapida}
-              </Button>
-            ))}
+        {!loadingDicas && perguntasRapidas.length > 0 && (
+          <div className="mb-6">
+            <h4 className="text-sm font-semibold text-gray-700 mb-3">Perguntas Rápidas:</h4>
+            <div className="flex flex-wrap gap-2">
+              {perguntasRapidas.map((perguntaRapida, index) => (
+                <Button
+                  key={index}
+                  variant="outline"
+                  size="sm"
+                  className="text-xs border-blue-200 text-blue-700 hover:bg-blue-50"
+                  onClick={() => usarPerguntaRapida(perguntaRapida)}
+                  disabled={loading}
+                >
+                  {perguntaRapida.titulo}
+                </Button>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Question Form */}
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -140,10 +168,11 @@ const Dicas = () => {
                 value={pergunta}
                 onChange={(e) => setPergunta(e.target.value)}
                 className="min-h-[100px] bg-white/70"
+                disabled={loading}
               />
             </div>
             <div>
-              <Select value={categoria} onValueChange={setCategoria}>
+              <Select value={categoria} onValueChange={setCategoria} disabled={loading}>
                 <SelectTrigger className="bg-white/70">
                   <SelectValue placeholder="Categoria" />
                 </SelectTrigger>
@@ -163,7 +192,7 @@ const Dicas = () => {
               >
                 {loading ? (
                   <div className="flex items-center gap-2">
-                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    <Loader2 className="w-4 h-4 animate-spin" />
                     Analisando...
                   </div>
                 ) : (
@@ -186,7 +215,7 @@ const Dicas = () => {
             </div>
             <p className="text-gray-700 mb-4 leading-relaxed">{respostaIA.conteudo}</p>
             
-            {respostaIA.acoes && (
+            {respostaIA.acoes && respostaIA.acoes.length > 0 && (
               <div>
                 <h5 className="font-medium text-gray-800 mb-2">Ações Recomendadas:</h5>
                 <ul className="space-y-1">
@@ -206,48 +235,74 @@ const Dicas = () => {
       {/* Predefined Tips */}
       <div>
         <h3 className="text-2xl font-bold text-gray-900 mb-6">Dicas Personalizadas</h3>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {dicas.map((dica) => {
-            const Icon = getCategoriaIcon(dica.categoria);
-            
-            return (
-              <Card key={dica.id} className="p-6 bg-white/70 backdrop-blur-sm border-0 shadow-xl hover:shadow-2xl transition-all duration-300">
-                <div className="space-y-4">
-                  {/* Header */}
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="p-2 bg-emerald-100 rounded-xl">
-                        <Icon className="h-5 w-5 text-emerald-600" />
+        
+        {loadingDicas ? (
+          <div className="flex items-center justify-center py-12">
+            <div className="flex items-center gap-3">
+              <Loader2 className="h-8 w-8 animate-spin text-emerald-600" />
+              <span className="text-lg text-gray-600">Gerando dicas personalizadas...</span>
+            </div>
+          </div>
+        ) : dicasPersonalizadas.length === 0 ? (
+          <div className="text-center py-12">
+            <AlertCircle className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+            <h4 className="text-lg font-semibold text-gray-600 mb-2">Nenhuma dica disponível</h4>
+            <p className="text-gray-500 mb-4">Adicione mais dados financeiros para receber dicas personalizadas!</p>
+            <Button 
+              onClick={loadInitialData}
+              className="bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600"
+            >
+              Tentar Novamente
+            </Button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {dicasPersonalizadas.map((dica, index) => {
+              const Icon = getCategoriaIcon(dica.categoria);
+              
+              return (
+                <Card key={index} className="p-6 bg-white/70 backdrop-blur-sm border-0 shadow-xl hover:shadow-2xl transition-all duration-300">
+                  <div className="space-y-4">
+                    {/* Header */}
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="p-2 bg-emerald-100 rounded-xl">
+                          <Icon className="h-5 w-5 text-emerald-600" />
+                        </div>
+                        <div>
+                          <h4 className="font-bold text-gray-900">{dica.titulo}</h4>
+                          <p className="text-sm text-gray-600 capitalize">{dica.categoria?.replace('_', ' ')}</p>
+                        </div>
                       </div>
-                      <div>
-                        <h4 className="font-bold text-gray-900">{dica.titulo}</h4>
-                        <p className="text-sm text-gray-600 capitalize">{dica.categoria.replace('_', ' ')}</p>
-                      </div>
+                      <Badge variant="outline" className={getPrioridadeColor(dica.prioridade)}>
+                        {dica.prioridade}
+                      </Badge>
                     </div>
-                    <Badge variant="outline" className={getPrioridadeColor(dica.prioridade)}>
-                      {dica.prioridade}
-                    </Badge>
-                  </div>
 
-                  {/* Content */}
-                  <p className="text-gray-700 leading-relaxed">{dica.conteudo}</p>
+                    {/* Content */}
+                    <p className="text-gray-700 leading-relaxed">{dica.conteudo}</p>
 
-                  {/* Action */}
-                  <div className="pt-4 border-t border-gray-100">
-                    <Button 
-                      variant="outline" 
-                      size="sm" 
-                      className="border-emerald-300 text-emerald-700 hover:bg-emerald-50"
-                    >
-                      <MessageCircle className="h-4 w-4 mr-2" />
-                      Saber mais
-                    </Button>
+                    {/* Action */}
+                    <div className="pt-4 border-t border-gray-100">
+                      <Button 
+                        variant="outline" 
+                        size="sm" 
+                        className="border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+                        onClick={() => {
+                          setPergunta(`Me dê mais detalhes sobre: ${dica.titulo}`);
+                          setCategoria(dica.categoria || 'geral');
+                        }}
+                      >
+                        <MessageCircle className="h-4 w-4 mr-2" />
+                        Saber mais
+                      </Button>
+                    </div>
                   </div>
-                </div>
-              </Card>
-            );
-          })}
-        </div>
+                </Card>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
