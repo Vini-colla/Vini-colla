@@ -57,6 +57,17 @@ export const goalsAPI = {
   getSummary: () => api.get('/metas/resumo/dashboard'),
 };
 
+// Profile API
+export const profileAPI = {
+  get: () => api.get('/perfil'),
+  create: (data) => api.post('/perfil', data),
+  update: (data) => api.put('/perfil', data),
+  delete: () => api.delete('/perfil'),
+  getSummary: () => api.get('/perfil/resumo'),
+  getRecommendations: () => api.get('/perfil/recomendacoes'),
+  getIncomeOpportunities: () => api.get('/perfil/oportunidades'),
+};
+
 // AI API
 export const aiAPI = {
   askQuestion: (data) => api.post('/dicas/pergunta', data),

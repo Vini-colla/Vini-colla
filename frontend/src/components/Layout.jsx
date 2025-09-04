@@ -9,6 +9,7 @@ import {
   Lightbulb, 
   Zap,
   PlusCircle,
+  User,
   Menu,
   X
 } from 'lucide-react';
@@ -25,6 +26,7 @@ const Layout = ({ children }) => {
     { path: '/metas', label: 'Metas', icon: Target },
     { path: '/estrategias', label: 'Estratégias', icon: Zap },
     { path: '/renda-extra', label: 'Renda Extra', icon: PlusCircle },
+    { path: '/perfil', label: 'Meu Perfil', icon: User },
     { path: '/dicas', label: 'Dicas IA', icon: Lightbulb }
   ];
 
